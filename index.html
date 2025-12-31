@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>Human Sort Playlist</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f5f5f5;
+      margin: 0;
+      padding: 2rem;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+    }
+
+    button {
+      padding: 0.6rem 1rem;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .compare {
+      display: none;
+      margin-top: 2rem;
+    }
+
+    .choices {
+      display: flex;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .choice {
+      flex: 1;
+      background: white;
+      padding: 1rem;
+      border-radius: 6px;
+      border: 2px solid #ccc;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .choice:hover {
+      border-color: #000;
+    }
+
+    .progress {
+      margin-top: 1rem;
+      height: 10px;
+      background: #ddd;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #333;
+    }
+
+    .result {
+      display: none;
+      margin-top: 2rem;
+      background: white;
+      padding: 1rem;
+      border-radius: 6px;
+    }
+
+    ol {
+      padding-left: 1.5rem;
+    }
+  </style>
+</head>
+<body>
+
+<h1>人間用ソート（比較地獄）</h1>
+
+<textarea id="input" placeholder="1行に1曲ずつ書け"></textarea>
+<button id="start">開始</button>
+
+<div class="compare" id="compare">
+  <div>どっちが好き？</div>
+  <div class="choices">
+    <div class="choice" id="left"></div>
+    <div class="choice" id="right"></div>
+  </div>
+  <div class="progress">
+    <div class="progress-bar" id="bar"></div>
+  </div>
+</div>
+
+<div class="result" id="result">
+  <h2>整列結果</h2>
+  <ol id="output"></ol>
+</div>
+
+<script>
+  const startBtn = document.getElementById("start");
+  const input = document.getElementById("input");
+  const compareBox = document.getElementById("compare");
+  const leftBox = document.getElementById("left");
+  const rightBox = document.getElementById("right");
+  const bar = document.getElementById("bar");
+  const resultBox = document.getElementById("result");
+  const output = document.getElementById("output");
+
+  let comparisons = 0;
+  let maxComparisons = 0;
+
+  function estimateComparisons(n) {
+    return Math.ceil(n * Math.log2(n));
+  }
+
+  function updateProgress() {
+    const p = Math.min(comparisons / maxComparisons, 1);
+    bar.style.width = (p * 100) + "%";
+  }
+
+  function humanMergeSort(arr) {
+    if (arr.length <= 1) return Promise.resolve(arr);
+
+    const mid = Math.floor(arr.length / 2);
+    return Promise.all([
+      humanMergeSort(arr.slice(0, mid)),
+      humanMergeSort(arr.slice(mid))
+    ]).then(([left, right]) => merge(left, right));
+  }
+
+  function merge(left, right) {
+    return new Promise(async (resolve) => {
+      const result = [];
+
+      while (left.length && right.length) {
+        const pickLeft = await ask(left[0], right[0]);
+        if (pickLeft) {
+          result.push(left.shift());
+        } else {
+          result.push(right.shift());
+        }
+      }
+
+      resolve(result.concat(left, right));
+    });
+  }
+
+  function ask(a, b) {
+    comparisons++;
+    updateProgress();
+
+    compareBox.style.display = "block";
+    leftBox.textContent = a;
+    rightBox.textContent = b;
+
+    return new Promise((resolve) => {
+      leftBox.onclick = () => resolve(true);
+      rightBox.onclick = () => resolve(false);
+    });
+  }
+
+  startBtn.onclick = async () => {
+    const list = input.value
+      .split("\n")
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    if (list.length < 2) return;
+
+    comparisons = 0;
+    maxComparisons = estimateComparisons(list.length);
+    updateProgress();
+
+    startBtn.disabled = true;
+    input.disabled = true;
+
+    const sorted = await humanMergeSort(list);
+
+    compareBox.style.display = "none";
+    resultBox.style.display = "block";
+
+    sorted.forEach(item => {
+      const li = document.createElement("li");
+      li.textContent = item;
+      output.appendChild(li);
+    });
+  };
+</script>
+
+</body>
+</html>
